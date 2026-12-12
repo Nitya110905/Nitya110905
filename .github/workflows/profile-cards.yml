@@ -1,0 +1,56 @@
+# Generates the stats, language, activity and trophy images INTO this repo,
+# so the README doesn't depend on public card servers that go down.
+
+name: Update profile cards
+
+on:
+  schedule:
+    - cron: "17 3 * * *"   # every day at 08:47 IST
+  workflow_dispatch:        # run it manually from the Actions tab
+  push:
+    branches: [main, preview]
+    paths:
+      - .github/workflows/profile-cards.yml
+      - README.md
+
+permissions:
+  contents: write
+
+concurrency:
+  group: profile-cards-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  cards:
+    runs-on: ubuntu-latest
+    env:
+      HAS_METRICS_TOKEN: ${{ secrets.METRICS_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Stats, top languages, repos per language, productive time, activity graph
+      - name: Generate profile summary cards
+        uses: vn7n24fzkq/github-profile-summary-cards@release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          USERNAME: ${{ github.repository_owner }}
+          BRANCH_NAME: ${{ github.ref_name }}
+          UTC_OFFSET: 5.5
+          AUTO_PUSH: true
+
+      # Trophies (achievements). Needs a personal access token saved as the
+      # METRICS_TOKEN secret; skipped (not failed) until that secret exists.
+      - name: Generate trophies
+        if: ${{ env.HAS_METRICS_TOKEN == 'true' }}
+        uses: lowlighter/metrics@latest
+        with:
+          filename: metrics.plugin.achievements.svg
+          token: ${{ secrets.METRICS_TOKEN }}
+          committer_token: ${{ secrets.GITHUB_TOKEN }}
+          committer_branch: ${{ github.ref_name }}
+          base: ""
+          config_timezone: Asia/Kolkata
+          plugin_achievements: yes
+          plugin_achievements_display: compact
+          plugin_achievements_threshold: C
